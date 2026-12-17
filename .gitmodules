@@ -1,0 +1,4 @@
+[submodule "tvm/merlin"]
+	path = tvm/merlin
+	url = https://github.com/ucb-bar/merlin.git
+	branch = mlsys27/feat-SoTA-tvm
