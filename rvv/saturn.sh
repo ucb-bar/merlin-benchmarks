@@ -2,6 +2,7 @@
 # Build the pinned Iris functional reference and unmodified Saturn benchmarks.
 # Requires riscv64-unknown-elf-gcc, host C/C++, dtc, Boost, curl, GNU make and tar.
 set -euo pipefail
+here=$(dirname "$(realpath "$0")")
 command -v riscv64-unknown-elf-gcc >/dev/null
 mkdir "${1:?pass a new build directory}"
 cd "$1"
@@ -28,19 +29,15 @@ mkdir build
 # MSTATUS_MS for the VME startup code comes from the exact Spike revision.
 echo "3359aceb08fcc9f2f5f475c2e8e41610d9ea0b4e50cfc866f5551639af7a6b8d  isa/riscv/encoding.h" | sha256sum -c
 export CPATH="$root/isa/riscv"
-repo=ucb-bar/saturn-vectors
-archive iris "$repo" 536774bd4c5e3bcd7813a4a0dc72fc87e5818532 \
-    a8bdab581594de21aa471f03e29741534fa7a82770bd6a940458c25623045050
-archive systolic "$repo" d253f773ad5b43b139ab6455803de312b99ea888 \
-    204ebdcb1cdfa412eb75cd6bd5fe73def02015a814bf39a16fe03a408f264a73
-archive master "$repo" f90cc5bf73b401822d6361690d2f8272b1d799e9 \
-    cc82bac0a5dbc57f6a4d6d41adf7de61fe9fd1d9236c5176a8fdedba4a152b1d
-archive saturn "$repo" de04946ac1ce878c79a4d6e74e493c5f440908e2 \
-    240107b379ebb8b5203fe78b53c360275f1cfde73e4ae18bdc245d95a248f3b6
-archive opu "$repo" 4956f75a04e9740df3edea1857fdc9960501d26a \
-    007da41418b1f3c397d4b8c9a0fbe9356f9414926c96c91fac32b972e75bc19e
-archive mx "$repo" a49937a757b3c0c328e92a7f321689ab17752cf6 \
-    89bf1e526ad01fee7c866a22a6b152633773357f1f757c18c7ae4e45c5d2eb83
+snapshot() {
+    python3 "$here/../source.py" export "$1" "$2"
+}
+snapshot iris iris
+snapshot vme-systolic-iris systolic
+snapshot saturn master
+snapshot saturn-pin saturn
+snapshot opu-fp8 opu
+snapshot vme-mxfp8 mx
 for ref in iris systolic master saturn opu mx; do
     cmp master/benchmarks/vec-sgemm/vec-sgemm.S "$ref/benchmarks/vec-sgemm/vec-sgemm.S"
 done

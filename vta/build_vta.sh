@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Build on x86-64 Linux with Python 3.10.
 set -euo pipefail
+here=$(dirname "$(realpath "$0")")
 mkdir "${1:?pass a new build directory}"
 cd "$1"
 export TMPDIR="$PWD" UV_CACHE_DIR="$PWD/uv-cache" CCACHE_DISABLE=1
-tvm=51bdaec6e35cddb8256f19a5cd2184b0bb7cb824
-vta=d4a15f627d5cc9762a82270d1be60a136e6af9c2
 
 fetch() {
     local url=$1 file=$2 sha=$3
@@ -22,8 +21,8 @@ source_tree() {
     tar --no-same-owner -xzf "$rev.tar.gz" --strip-components=1 -C "$dest"
 }
 
-source_tree apache/tvm "$tvm" tvm 11fe2aec18599736870aa1cce57a2978d490b27e0852dba778679e2baa7a308c
-source_tree apache/tvm-vta "$vta" tvm/3rdparty/vta-hw a3652690937928a5aacf73fbb74f88c35bce1dff0267590b8c36ee9bcc1930ab
+python3 "$here/../source.py" export fsim tvm
+python3 "$here/../source.py" export tvm-vta tvm/3rdparty/vta-hw
 source_tree dmlc/dlpack e2bdd3bee8cb6501558042633fa59144cc8b7f5f tvm/3rdparty/dlpack a2be202a6fbb7b3a01519bce9d278c8a59c1cc33cf266bfbcc3bc951f6394fe1
 source_tree dmlc/dmlc-core 09511cf9fe5ff103900a5eafb50870dc84cc17c8 tvm/3rdparty/dmlc-core 233f22dc6b321058c72f08425ec73256ec59a3b3b2c8aaf37198e9f2c7be3e24
 source_tree agauniyal/rang cabe04d6d6b05356fa8f9741704924788f0dd762 tvm/3rdparty/rang 1f1cdf9016af45fbb37c8992041547c8ccc1edf2fc04d121d86c894c0e45a8b1

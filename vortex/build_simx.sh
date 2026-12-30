@@ -6,11 +6,11 @@ if [[ $# -lt 1 || $# -gt 2 || ${2:-"--cli"} != --cli && ${2:-} != --sdk ]]; then
     echo "Usage: $0 NEW_DIRECTORY [--sdk]" >&2
     exit 2
 fi
+here=$(dirname "$(realpath "$0")")
 mkdir "$1"
 cd "$1"
 export TMPDIR="$PWD"
 unset CONFIGS PROFILE VORTEX_HOME XLEN TOOLDIR
-vortex=8fe341a36ec1b58c81cd0f256fe91bde43282093
 prebuilt=71ef312d76af61cfa0ef7a00851b2393a48c40a7
 root=$PWD
 mkdir build tools downloads
@@ -28,8 +28,7 @@ source_tree() {
     tar xzf "downloads/$2" --strip-components=1 -C "$4"
 }
 
-source_tree vortexgpgpu/vortex "$vortex" \
-    a62a184806a7194b95acd7f15a81e748d1148d7a0832a9c19193464dcfed6def src
+python3 "$here/../source.py" export simx src
 third="$root/src/third_party"
 source_tree ucb-bar/berkeley-softfloat-3 b51ef8f3201669b2288104c28546fc72532a1ea4 \
     94f62d78ac68d8591a1f14f601224a9e011c1459211028030f3200f9e214d568 "$third/softfloat"
