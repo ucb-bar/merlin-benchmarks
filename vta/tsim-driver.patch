@@ -1,0 +1,52 @@
+--- a/src/dpi/module.cc
++++ b/src/dpi/module.cc
+@@ -284,3 +284,3 @@
+   PackedFunc GetFunction(
+-      const std::string& name,
++      const tvm::runtime::String& name,
+       const ObjectPtr<Object>& sptr_to_self) final {
+@@ -530 +530,2 @@
+ }  // namespace vta
++#include "verilated_threads.cpp"
+--- a/src/tsim/tsim_driver.cc
++++ b/src/tsim/tsim_driver.cc
+@@ -20,2 +20,4 @@
+ #include <tvm/runtime/module.h>
++#include <cstdlib>
++#include <fstream>
+ #include <tvm/runtime/registry.h>
+@@ -83,5 +85,9 @@
+  public:
+-  ~DPILoader() {
++  ~DPILoader() { Shutdown(); }
++
++  void Shutdown() {
++    if (!dpi_) return;
+     dpi_->SimResume();
+     dpi_->SimFinish();
++    dpi_ = nullptr;
+   }
+@@ -149,3 +155,3 @@
+   void WaitForCompletion(uint32_t wait_cycles) {
+-    uint32_t i, val;
++    uint32_t i, val = 0;
+     for (i = 0; i < wait_cycles; i++) {
+@@ -155,3 +161,10 @@
+     }
+-    prof_->Update(0, dpi_->ReadReg(0x04));
++    CHECK_EQ(val, 2U) << "TSIM launch timed out";
++    auto cycles = dpi_->ReadReg(0x04);
++    if (const char* path = std::getenv("VTA_CYCLE_LOG")) {
++      std::ofstream out(path, std::ios::app);
++      out << cycles << std::endl;
++      CHECK(out.good()) << "failed to record TSIM cycles";
++    }
++    prof_->Update(0, cycles);
+     dpi_->SimWait();
+@@ -171 +184,6 @@
++TVM_REGISTER_GLOBAL("vta.tsim.shutdown")
++.set_body([](TVMArgs args, TVMRetValue* rv) {
++    DPILoader::Global()->Shutdown();
++});
++
+ TVM_REGISTER_GLOBAL("vta.tsim.init")

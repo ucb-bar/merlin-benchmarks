@@ -1,0 +1,13 @@
+# Instrument only the local benchmark runtime. Leave upstream source trees untouched.
+function(trace_vta)
+  foreach(lib IN ITEMS vta_fsim vta_tsim)
+    if(TARGET ${lib})
+      target_sources(${lib} PRIVATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/trace.cc)
+      target_include_directories(${lib} PRIVATE $ENV{VTA_HW_PATH}/src)
+      target_link_options(${lib} PRIVATE -Wl,--wrap=VTADeviceRun)
+    endif()
+  endforeach()
+endfunction()
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  cmake_language(DEFER CALL trace_vta)
+endif()
