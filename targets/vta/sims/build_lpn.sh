@@ -7,7 +7,7 @@ test -x "$root/venv/bin/python"
 mkdir -p "$root/lpn"
 cd "$root/lpn"
 export TMPDIR=$PWD UV_CACHE_DIR="$root/uv-cache" PYTHONDONTWRITEBYTECODE=1
-python3 "$here/../source.py" export lpn src
+python3 "$here/../../../tools/source.py" export lpn src
 uv venv --python python3.10 venv
 uv pip install --python venv/bin/python numpy==1.26.4 sympy==1.14.0 z3-solver==4.13.4.0
 (

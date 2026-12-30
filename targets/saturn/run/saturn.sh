@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the pinned Iris functional reference and unmodified Saturn benchmarks.
-# Requires riscv64-unknown-elf-gcc, host C/C++, dtc, Boost, curl, GNU make and tar.
+# Requires riscv64-unknown-elf-gcc, host C/C++, dtc, Boost, GNU make and tar.
 set -euo pipefail
 here=$(dirname "$(realpath "$0")")
 command -v riscv64-unknown-elf-gcc >/dev/null
@@ -8,18 +8,11 @@ mkdir "${1:?pass a new build directory}"
 cd "$1"
 export TMPDIR=$PWD
 root=$PWD
-archive() {
-    local name=$1 repo=$2 rev=$3 digest=$4
-    curl -fsSL --retry 2 "https://codeload.github.com/$repo/tar.gz/$rev" -o "$name.tar.gz"
-    echo "$digest  $name.tar.gz" | sha256sum -c
-    mkdir -p "$name"
-    tar -xf "$name.tar.gz" --strip-components=1 -C "$name"
+snapshot() {
+    python3 "$here/../../../tools/source.py" export "$1" "$2"
 }
-archive isa riscv-software-src/riscv-isa-sim f90d5af53f50b0feec7a7cbcb4411e1e0410c465 \
-    5d764cf7d278a5d38778d5d72a4ff963768ca12f7a7a48be7009ca2536260229
-archive softfloat ucb-bar/berkeley-softfloat-3 07ebd29db0cfb55723a79fbbffe99103ef38e305 \
-    4b003e4983b53f11919c9375a589199f74b86339e4f746165812f3d9c18bfd78
-cp -R softfloat/. isa/berkeley-softfloat-3/
+snapshot spike isa
+snapshot spike-softfloat isa/berkeley-softfloat-3
 mkdir build
 (
     cd build
@@ -29,9 +22,6 @@ mkdir build
 # MSTATUS_MS for the VME startup code comes from the exact Spike revision.
 echo "3359aceb08fcc9f2f5f475c2e8e41610d9ea0b4e50cfc866f5551639af7a6b8d  isa/riscv/encoding.h" | sha256sum -c
 export CPATH="$root/isa/riscv"
-snapshot() {
-    python3 "$here/../source.py" export "$1" "$2"
-}
 snapshot iris iris
 snapshot vme-systolic-iris systolic
 snapshot saturn master

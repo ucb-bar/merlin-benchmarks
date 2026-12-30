@@ -28,12 +28,10 @@ source_tree() {
     tar xzf "downloads/$2" --strip-components=1 -C "$4"
 }
 
-python3 "$here/../source.py" export simx src
+python3 "$here/../../../tools/source.py" export simx src
 third="$root/src/third_party"
-source_tree ucb-bar/berkeley-softfloat-3 b51ef8f3201669b2288104c28546fc72532a1ea4 \
-    94f62d78ac68d8591a1f14f601224a9e011c1459211028030f3200f9e214d568 "$third/softfloat"
-source_tree CMU-SAFARI/ramulator2 e62c84a6f0e06566ba6e182d308434b4532068a5 \
-    b2389de9a7ad4d2e5bfa464a2e50a6191722cd6066ac40319654f6343045e2aa "$third/ramulator"
+python3 "$here/../../../tools/source.py" export vortex-softfloat "$third/softfloat"
+python3 "$here/../../../tools/source.py" export ramulator2 "$third/ramulator"
 ext=$third/ramulator/ext
 source_tree jbeder/yaml-cpp yaml-cpp-0.7.0 \
     43e6a9fcb146ad871515f0d0873947e5d497a1c9c60c58cb102a97b47208b7c3 "$ext/yaml-cpp"

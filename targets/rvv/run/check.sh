@@ -14,7 +14,7 @@ export TMPDIR=$PWD
 kernel=xnnpack/src/f32-gemm/gen/f32-gemm-7x4v-rvv.c
 
 fetch() {
-    local export="$here/../source.py"
+    local export="$here/../../../tools/source.py"
     local exo_path=kernels/RVV_128_LDX/fp32/4x4/loadAB/macc
     python3 "$export" export saturn saturn benchmarks/vec-sgemm/vec-sgemm.S LICENSE
     python3 "$export" export exo-rvv exo "$exo_path" LICENSE

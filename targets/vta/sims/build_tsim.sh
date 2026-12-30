@@ -9,7 +9,7 @@ test -f "$VERILATOR_INC_DIR/verilated_threads.cpp"
 mkdir "$root/tsim"
 cd "$root/tsim"
 export TMPDIR=$PWD CCACHE_DISABLE=1
-python3 "$here/../source.py" export tvm-vta hw
+python3 "$here/../../../tools/source.py" export tvm-vta hw
 sed -i 's/"TARGET" : "sim"/"TARGET" : "tsim"/' hw/config/vta_config.json
 # Adapt the host API and orderly shutdown. All Chisel, SV and hardware DPI sources stay upstream.
 patch -d hw -p1 --fuzz=0 < "$here/tsim-driver.patch"

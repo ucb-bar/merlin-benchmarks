@@ -13,9 +13,9 @@ npu=$PWD/npu/baremetal/mxgemmini
 
 {
     mkdir software
-    "$python" "$here/../source.py" export npu-exploration "$PWD/npu"
-    "$python" "$here/../source.py" export libgemmini "$lib"
-    "$python" "$here/../source.py" export gemmini-rocc-tests "$rocc"
+    "$python" "$here/../../../tools/source.py" export npu-exploration "$PWD/npu"
+    "$python" "$here/../../../tools/source.py" export libgemmini "$lib"
+    "$python" "$here/../../../tools/source.py" export gemmini-rocc-tests "$rocc"
 
     # git archive leaves nested submodules empty. Only the baremetal runtime is needed.
     runtime() {

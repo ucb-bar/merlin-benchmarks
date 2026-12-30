@@ -9,13 +9,18 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath as Path
 
 from families import matrix_sources
-from source import ROOT, git, resolve
+from source import MODULES, TARGETS, git, module_name, required, resolve
 
-SOURCES = tuple(
-    name
-    for name in git(ROOT, "ls-tree", "--name-only", "HEAD:upstream").splitlines()
-    if name not in {"libgemmini", "lpn"}
-) + (
+MODELS = {
+    "libgemmini",
+    "lpn",
+    "iris-spike",
+    "spike",
+    "spike-softfloat",
+    "vortex-softfloat",
+    "ramulator2",
+}
+SOURCES = tuple(sorted(MODULES.keys() - MODELS)) + (
     "executorch-xnnpack",
     "saturn-pin",
     "iris",
@@ -216,11 +221,14 @@ def records(source):
 
 
 def selected(args):
+    available = required(args.target)
     for name in dict.fromkeys(args.source or SOURCES):
+        if module_name(name) not in available:
+            continue
         for row in records(name):
             if args.simx_default and not row.get("simx_default"):
                 continue
-            if args.target and row["target"] not in args.target:
+            if args.target and row["target"].replace("_", "-") not in args.target:
                 continue
             if args.family and row["family"] not in args.family:
                 continue
@@ -233,7 +241,9 @@ def selected(args):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--source", action="append", choices=SOURCES)
-    cli.add_argument("--target", action="append")
+    cli.add_argument(
+        "--target", action="append", choices=TARGETS, type=lambda x: x.replace("_", "-")
+    )
     cli.add_argument("--family", action="append")
     cli.add_argument("--exclude", action="append", default=[], metavar="SOURCE/PATH-GLOB")
     cli.add_argument("--hold-out", action="append", default=[], metavar="FAMILY")

@@ -1,64 +1,102 @@
-[submodule "npu-exploration"]
-	path = upstream/npu-exploration
-	url = https://github.com/ucb-bar/npu-exploration.git
-	branch = compiler-dev
-	shallow = true
-[submodule "libgemmini"]
-	path = upstream/libgemmini
-	url = https://github.com/ucb-bar/libgemmini.git
-	branch = master
-	shallow = true
-[submodule "gemmini-rocc-tests"]
-	path = upstream/gemmini-rocc-tests
-	url = https://github.com/ucb-bar/gemmini-rocc-tests.git
-	branch = dev
-	shallow = true
-[submodule "saturn"]
-	path = upstream/saturn
-	url = https://github.com/ucb-bar/saturn-vectors.git
-	branch = master
-	shallow = true
 [submodule "executorch"]
-	path = upstream/executorch
+	path = targets/cpu/upstream/executorch
 	url = https://github.com/pytorch/executorch.git
 	branch = main
 	shallow = true
-[submodule "xnnpack"]
-	path = upstream/xnnpack
-	url = https://github.com/google/XNNPACK.git
-	branch = master
-	shallow = true
+
 [submodule "exo"]
-	path = upstream/exo
+	path = targets/cpu/upstream/exo
 	url = https://github.com/exo-lang/exo.git
 	branch = main
 	shallow = true
+
 [submodule "exoblas"]
-	path = upstream/exoblas
+	path = targets/cpu/upstream/exoblas
 	url = https://github.com/exo-lang/ExoBLAS.git
 	branch = main
 	shallow = true
+
+[submodule "xnnpack"]
+	path = targets/cpu/upstream/xnnpack
+	url = https://github.com/google/XNNPACK.git
+	branch = master
+	shallow = true
+
+[submodule "gemmini-rocc-tests"]
+	path = targets/gemmini/upstream/gemmini-rocc-tests
+	url = https://github.com/ucb-bar/gemmini-rocc-tests.git
+	branch = dev
+	shallow = true
+
+[submodule "iris-spike"]
+	path = targets/iris/upstream/iris-spike
+	url = https://github.com/copparihollmann/riscv-isa-sim-gemmini.git
+	branch = iris
+	shallow = true
+
+[submodule "libgemmini"]
+	path = targets/mx-gemmini/upstream/libgemmini
+	url = https://github.com/ucb-bar/libgemmini.git
+	branch = master
+	shallow = true
+
+[submodule "npu-exploration"]
+	path = targets/mx-gemmini/upstream/npu-exploration
+	url = https://github.com/ucb-bar/npu-exploration.git
+	branch = compiler-dev
+	shallow = true
+
 [submodule "exo-rvv"]
-	path = upstream/exo-rvv
+	path = targets/rvv/upstream/exo-rvv
 	url = https://github.com/adcastel/RVV_ukernels_Exo.git
 	branch = main
 	shallow = true
+
+[submodule "spike"]
+	path = targets/rvv/upstream/spike
+	url = https://github.com/riscv-software-src/riscv-isa-sim.git
+	shallow = true
+
+[submodule "spike-softfloat"]
+	path = targets/rvv/upstream/spike-softfloat
+	url = https://github.com/ucb-bar/berkeley-softfloat-3.git
+	shallow = true
+
+[submodule "saturn"]
+	path = targets/saturn/upstream/saturn
+	url = https://github.com/ucb-bar/saturn-vectors.git
+	branch = master
+	shallow = true
+
+[submodule "ramulator2"]
+	path = targets/vortex/upstream/ramulator2
+	url = https://github.com/CMU-SAFARI/ramulator2.git
+	shallow = true
+
 [submodule "vortex"]
-	path = upstream/vortex
+	path = targets/vortex/upstream/vortex
 	url = https://github.com/vortexgpgpu/vortex.git
 	branch = master
 	shallow = true
-[submodule "tvm-vta"]
-	path = upstream/tvm-vta
-	url = https://github.com/apache/tvm-vta.git
+
+[submodule "vortex-softfloat"]
+	path = targets/vortex/upstream/vortex-softfloat
+	url = https://github.com/ucb-bar/berkeley-softfloat-3.git
+	shallow = true
+
+[submodule "lpn"]
+	path = targets/vta/upstream/lpn
+	url = https://github.com/dslab-epfl/lpn.git
 	branch = main
 	shallow = true
+
 [submodule "tvm"]
-	path = upstream/tvm
+	path = targets/vta/upstream/tvm
 	url = https://github.com/apache/tvm.git
 	shallow = true
-[submodule "lpn"]
-	path = upstream/lpn
-	url = https://github.com/dslab-epfl/lpn.git
+
+[submodule "tvm-vta"]
+	path = targets/vta/upstream/tvm-vta
+	url = https://github.com/apache/tvm-vta.git
 	branch = main
 	shallow = true

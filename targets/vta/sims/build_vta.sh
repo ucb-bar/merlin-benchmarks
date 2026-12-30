@@ -21,8 +21,8 @@ source_tree() {
     tar --no-same-owner -xzf "$rev.tar.gz" --strip-components=1 -C "$dest"
 }
 
-python3 "$here/../source.py" export fsim tvm
-python3 "$here/../source.py" export tvm-vta tvm/3rdparty/vta-hw
+python3 "$here/../../../tools/source.py" export fsim tvm
+python3 "$here/../../../tools/source.py" export tvm-vta tvm/3rdparty/vta-hw
 source_tree dmlc/dlpack e2bdd3bee8cb6501558042633fa59144cc8b7f5f tvm/3rdparty/dlpack a2be202a6fbb7b3a01519bce9d278c8a59c1cc33cf266bfbcc3bc951f6394fe1
 source_tree dmlc/dmlc-core 09511cf9fe5ff103900a5eafb50870dc84cc17c8 tvm/3rdparty/dmlc-core 233f22dc6b321058c72f08425ec73256ec59a3b3b2c8aaf37198e9f2c7be3e24
 source_tree agauniyal/rang cabe04d6d6b05356fa8f9741704924788f0dd762 tvm/3rdparty/rang 1f1cdf9016af45fbb37c8992041547c8ccc1edf2fc04d121d86c894c0e45a8b1
