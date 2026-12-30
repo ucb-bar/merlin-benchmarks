@@ -23,7 +23,7 @@ def counters(output):
     local, conflicts = fields(r"core0: lmem: reqs=(\d+), bank_stalls=(\d+)")
     requests, reads, writes = fields(r"memory: reqs=(\d+) \(r=(\d+), w=(\d+)\)")
     if reads + writes != requests:
-        raise ValueError("Inconsistent SimX counters")
+        raise ValueError("Inconsistent Vortex counters")
     return {
         "scheduler_idle_pct": idle,
         "warp_occupancy_pct": active,
@@ -96,3 +96,25 @@ def profile_data(profile, dump, instructions, busy):
         "executed_pcs": len(sites),
         "hotspots": [sites[pc] for pc in ranked[:3]],
     }
+
+
+def rtl_profile(output, instructions, busy):
+    # sw/runtime/rtlsim/vortex.cpp samples the device clock around processor_.run()
+    # and then reads core 0's cumulative MCYCLE and MINSTRET. One launch only.
+    (line,) = [line for line in output.splitlines() if line.startswith("[VXCMD]")]
+    match = re.fullmatch(
+        r"\[VXCMD\] launch=0 start=(\d+) end=(\d+) dur=(\d+) gap=\d+ mcycle=(\d+) minstret=(\d+)",
+        line,
+    )
+    if not match:
+        raise ValueError("Expected one RTLsim launch starting at index zero")
+    start, end, duration, mcycle, minstret = map(int, match.groups())
+    if (
+        end - start != duration
+        or not 0 < busy <= duration
+        or mcycle != busy
+        or instructions <= 0
+        or minstret != instructions
+    ):
+        raise ValueError("RTLsim launch and PERF counters disagree")
+    return {"launch_cycles": duration}
