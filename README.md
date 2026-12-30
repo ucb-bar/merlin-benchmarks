@@ -6,8 +6,9 @@ both sides. The build scripts pin source revisions and check download hashes.
 All builds go in fresh directories. The commands below start at this repository's root.
 
 ```sh
-root=$PWD
+export MERLIN_BENCHMARKS=$PWD
 out=$(mktemp -d "${TMPDIR:?set TMPDIR to a writable scratch directory}/bench.XXXXXXXX")
+python3 source.py init
 export RISCV_TOOLCHAIN_PATH=/path/to/riscv-tools
 export PATH="$PATH:$RISCV_TOOLCHAIN_PATH/bin"
 ```
@@ -15,12 +16,49 @@ export PATH="$PATH:$RISCV_TOOLCHAIN_PATH/bin"
 We used Linux x86-64, Bash, curl, GNU tar, Make, GCC, CMake, Python 3.10 and
 RISC-V bare-metal GCC 13.2 with newlib. The VTA run needs no RISC-V tools.
 
+Use Git 2.36 or newer for filtered submodules. We tested 2.45. The initializer
+checks out twelve upstreams without their nested dependencies. It materializes
+one Exo RVV tile and reads the rest from the Git tree. Avoid a recursive checkout.
+
+## Pick a family
+
+```sh
+python3 catalog.py --target rvv
+python3 catalog.py --source npu-exploration --family attention --jsonl
+python3 catalog.py --source simx --simx-default --exclude 'simx/tests/opencl/*'
+python3 catalog.py --hold-out matmul --jsonl > "$out/train.jsonl"
+python3 catalog.py --hold-out matmul --held-out --jsonl > "$out/eval.jsonl"
+```
+
+Each row names a revision, a source path and, where the upstream lists
+variants, one set of arguments. Repeat a filter to include more values.
+A row can represent a file, a whole benchmark directory or a generated
+schedule. Versions can overlap. Family labels use names and paths. For
+example, attention can use a matrix product internally. Inspect composite
+programs before treating a split as independent.
+
+The catalog covers Saturn benchmark directories, XNNPACK microkernels,
+ExecuTorch CPU operators, Exo schedules, ExoBLAS, generated RVV tiles,
+Gemmini tests, MX templates and application kernels, Vortex test programs,
+and VTA schedules and examples. The scripts below run a checked subset.
+A listed program can require a different ISA, mesh, driver or compiler.
+`--simx-default` follows the pinned suite Makefiles before build-time checks.
+
+[The source reader](source.py) uses the committed submodule revisions.
+It fetches other commits into those repositories for hardware-specific
+variants, including the XNNPACK version selected by ExecuTorch. TVM stays
+on v0.18.0 for its VTA sources and FSIM uses the older matching compiler.
+Export one tree without altering the checkout with
+`python3 source.py export opu-fp8 "$out/opu"`. When updating upstreams,
+review the gitlinks, compatibility pins and input hashes together.
+
 ## RVV and Saturn
 
 ```sh
 rvv/saturn.sh "$out/saturn"                # also needs dtc and Boost
 export PATH="$out/saturn/build:$PATH"     # reuse the functional Spike build
 rvv/check.sh "$out/fp32"
+python3 rvv/feedback.py 256 "$out"/fp32/*.256.clean.elf --table
 ```
 
 [The FP32 check](rvv/check.c) computes `C = A × B + bias` on five shapes
@@ -31,12 +69,19 @@ Each kernel must also reject a changed output at VLEN 256.
 | Kernel | How it receives the same problem |
 |---|---|
 | [Saturn SGEMM](https://github.com/ucb-bar/saturn-vectors/blob/de04946ac1ce878c79a4d6e74e493c5f440908e2/benchmarks/vec-sgemm/vec-sgemm.S) | Accumulate into rows of C initialized with the bias |
-| [XNNPACK 7×4v](https://github.com/google/XNNPACK/blob/cf40768b61443f27cd1eed5807e2f6c0b0c7c7df/src/f32-gemm/gen/f32-gemm-7x4v-rvv.c) at [ExecuTorch’s pin](https://github.com/pytorch/executorch/tree/0807afdd2d65999d565ed2a1e9fc50f548e15763/backends/xnnpack/third-party) | Pack the bias before each panel of weights |
+| [XNNPACK 7×4v](https://github.com/google/XNNPACK/blob/cf40768b61443f27cd1eed5807e2f6c0b0c7c7df/src/f32-gemm/gen/f32-gemm-7x4v-rvv.c) at [ExecuTorch’s pin](https://github.com/pytorch/executorch/tree/33295317436cbc1b356071ed73843b0c4775c051/backends/xnnpack/third-party) | Pack the bias before each panel of weights |
 | [Exo-generated 4×4 and edge kernels](https://github.com/adcastel/RVV_ukernels_Exo/tree/232e1e3543f2e23f8d12771cadc682cc77896adc/kernels/RVV_128_LDX/fp32/4x4/loadAB/macc) | Use the column-major kernels on the transposed product |
 
 For a local implementation of the same `vec_sgemm_nn(n,m,k,...)` ABI, run
 `rvv/check.sh "$out/candidate" path/to/kernel.S`. This needs no downloads.
 The check measures correctness. Include packing explicitly in any end-to-end timing.
+
+Spike commit logs give instruction counts, dynamic vector lengths, active
+FMA lanes, data bytes and hot PCs inside the kernel calls. Omit `--table` for
+JSON. At M=11, N=137, K=25 all three implementations do 37,675 useful MACs.
+At VLEN 256 the XNNPACK kernel executes 47,950 FMA lanes because its last
+row group includes extra work. Use this to investigate tails. It gives no
+memory latency or pipeline stalls.
 
 For static scheduling estimates, run
 `rvv/mca.sh "$out/fp32/vec-sgemm.S" > "$out/mca.json"` with a RISC-V build
@@ -66,6 +111,27 @@ Omit the path to fetch only the five CSVs. The script checks the cycle breakdown
 and pairs software scaling with `vtadd` when their recorded hashes match.
 Both round each scaled block into C. Per-product scaling uses different arithmetic.
 The archive lacks the listed Spike output files, so the hashes alone cannot establish correctness.
+
+## MX-Gemmini
+
+```sh
+export CHIPYARD=/path/to/chipyard-1.14.0
+mx-gemmini/run.sh "$out/mx" > "$out/mx.jsonl"
+```
+
+Use Linux with Chipyard's RISC-V tools and a Python environment with
+NumPy, PyYAML and CPU PyTorch. The script builds the DIM 16 FP4 profile
+of [libgemmini](https://github.com/ucb-bar/libgemmini/tree/0b6b830027c71491e5b357c5fcf578801f75b9db)
+and the [compiler-dev](https://github.com/ucb-bar/npu-exploration/tree/881a89fa724242de9cbc85d029a6ee0d04a16e7b/baremetal/mxgemmini)
+`mx_fp4_dramloop` benchmark. The generator expects a VPU header at its old
+location, so the build copies it inside the export.
+
+Each shape runs twice on Spike, first for function and then with timing
+enabled. Both must match every BF16 output bit from the upstream
+`rtl_exact` reference. At M=64, K=96, N=96 the two guest `rdcycle` reads
+span 2,402 modeled cycles. Check `trace.csv` for command and fence waits.
+The process totals in `perf.txt` have a different scope and mesh work can
+overlap those waits. These counts still need calibration against hardware.
 
 ## Iris timing
 
@@ -105,13 +171,16 @@ and the runtime for [seven upstream regressions](https://github.com/vortexgpgpu/
 Start with `sgemm2` for tiled integer products or `dotproduct` for reduction.
 Timed RV32 SimX uses one core, four warps and four threads per warp.
 Each record separates busy cycles on the core from the full simulator launch.
-Keep the binary hash and the compiler versions printed on stderr.
+Each record also identifies the kernel and simulator by digest. Look for
+hot PCs, long-latency loads, divergence and scoreboard pressure. Multiple
+warps can wait concurrently, so their residence times cannot be summed
+into elapsed cycles. Compiler versions and log paths go to stderr.
 
 ## VTA
 
 ```sh
 vta/build_vta.sh "$out/vta"                # requires uv and Ninja
-(cd "$out/vta" && venv/bin/python "$root/vta/run_vta.py" > results.jsonl 2> run.log)
+vta/profile "$out/vta" > "$out/vta.jsonl" 2> "$out/vta.log"
 ```
 
 The [TVM compiler](https://github.com/apache/tvm/tree/51bdaec6e35cddb8256f19a5cd2184b0bb7cb824/vta)
@@ -122,3 +191,18 @@ give bytes and micro-ops per call. The timer measures host execution.
 TVM warns about buffer alignment during lowering. FSIM differs from Xilinx
 on accumulator reset readout, and Chisel TSIM targets another implementation.
 Xilinx device cycles remain unknown.
+
+## Profile from Merlin
+
+With the builds above and Merlin's profiling command on PATH, run
+
+```sh
+merlin oot profile --target vortex --engine simx --build "$out/vortex/build" --case sgemm2
+merlin oot profile --target vta --engine fsim --build "$out/vta" --case blocked_dense
+rvv/mca.sh "$out/fp32/vec-sgemm.S" --assembly > "$out/inner.s"
+merlin oot profile --target rvv --engine llvm-mca --input "$out/inner.s"
+```
+
+The first two commands use the same runners as the standalone scripts.
+Omitting `--case` runs their full checked suites. The third profile uses
+LLVM directly. All three produce advisory results, separate from grading.

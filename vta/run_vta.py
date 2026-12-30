@@ -1,5 +1,6 @@
 """Run unmodified upstream VTA schedules locally and print JSON Lines."""
 
+import argparse
 import contextlib
 import hashlib
 import json
@@ -28,7 +29,7 @@ SOURCES = {
 SAMPLES = 4
 
 
-def run():
+def run(case):
     for path, digest in SOURCES.items():
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Unexpected VTA source or configuration: {path}")
@@ -49,6 +50,10 @@ def run():
     env = vta.get_env()
     if tvm.support.libinfo()["GIT_COMMIT_HASH"] != TVM_REF or env.TARGET != "sim":
         raise ValueError("Expected the pinned TVM compiler and FSIM")
+    library = ROOT / "build/libvta_fsim.so"
+    if not library.samefile(simulator.LIBS[0]._name):
+        raise ValueError("FSIM was loaded from a different build")
+    model_sha256 = hashlib.sha256(library.read_bytes()).hexdigest()
     remote = tvm.rpc.LocalSession()
 
     def report(name, shape, outputs, result):
@@ -68,6 +73,7 @@ def run():
                     "tvm": TVM_REF,
                     "tvm_vta": VTA_REF,
                     "model": "fsim",
+                    "model_sha256": model_sha256,
                     "workload": name,
                     "shape": shape,
                     "seed": 0,
@@ -83,27 +89,33 @@ def run():
         )
 
     # The upstream tutorial checks against NumPy before the timing loop.
-    np.random.seed(0)
-    blocked = runpy.run_path(str(BLOCKED))
-    timer = blocked["f"].time_evaluator("my_gemm", blocked["ctx"], number=SAMPLES)
-    simulator.clear_stats()
-    cost = timer(blocked["data_nd"], blocked["weight_nd"], blocked["res_nd"])
-    stats = simulator.stats()
-    np.testing.assert_array_equal(blocked["res_ref"], blocked["res_nd"].numpy())
-    report("blocked_dense", {"m": 1, "k": 1024, "n": 1024}, 1024, (True, cost, stats))
-
-    dense = runpy.run_path(str(DENSE))
-    for m, k, n in [(1, 1024, 1024), (128, 128, 128), (16, 512, 1008), (16, 128, 64)]:
+    if case in (None, "blocked_dense"):
         np.random.seed(0)
-        result = dense["run_gemm"](
-            env, remote, env.target, m, k, n, print_ir=False, samples=SAMPLES
-        )
-        report("topi_dense_untuned", {"m": m, "k": k, "n": n}, m * n, result)
+        blocked = runpy.run_path(str(BLOCKED))
+        timer = blocked["f"].time_evaluator("my_gemm", blocked["ctx"], number=SAMPLES)
+        simulator.clear_stats()
+        cost = timer(blocked["data_nd"], blocked["weight_nd"], blocked["res_nd"])
+        stats = simulator.stats()
+        np.testing.assert_array_equal(blocked["res_ref"], blocked["res_nd"].numpy())
+        report("blocked_dense", {"m": 1, "k": 1024, "n": 1024}, 1024, (True, cost, stats))
 
+    if case in (None, "topi_dense_untuned"):
+        dense = runpy.run_path(str(DENSE))
+        for m, k, n in [(1, 1024, 1024), (128, 128, 128), (16, 512, 1008), (16, 128, 64)]:
+            np.random.seed(0)
+            result = dense["run_gemm"](
+                env, remote, env.target, m, k, n, print_ir=False, samples=SAMPLES
+            )
+            report("topi_dense_untuned", {"m": m, "k": k, "n": n}, m * n, result)
+
+    if case and not case.startswith("topi_conv2d_untuned/"):
+        return
     conv = runpy.run_path(str(CONV))
     workloads = dict(conv["resnet_wkls"])
     for name in ["resnet-18.C2", "resnet-18.C4"]:
         np.random.seed(0)
+        if case and case != "topi_conv2d_untuned/" + name:
+            continue
         w = workloads[name]
         h = 1 + (w.height + 2 * w.hpad - w.hkernel) // w.hstride
         width = 1 + (w.width + 2 * w.wpad - w.wkernel) // w.wstride
@@ -115,5 +127,15 @@ def run():
 
 if __name__ == "__main__":
     # Send the upstream IR dumps and progress lines to stderr.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--case",
+        choices=(
+            "blocked_dense",
+            "topi_dense_untuned",
+            "topi_conv2d_untuned/resnet-18.C2",
+            "topi_conv2d_untuned/resnet-18.C4",
+        ),
+    )
     with contextlib.redirect_stdout(sys.stderr):
-        run()
+        run(parser.parse_args().case)

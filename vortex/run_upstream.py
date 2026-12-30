@@ -1,5 +1,7 @@
+#!/usr/bin/env python3
 """Run the RV32 compiler regressions and report both SimX cycle counters."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -8,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from feedback import counters, profile_data
 
 CASES = {
     "vote": 4,
@@ -38,7 +42,7 @@ def measure(build, app, n, cc):
             cwd=work,
             check=True,
             timeout=20,
-            env=dict(os.environ, SIMX_PCPROF=str(profile)),
+            env=dict(os.environ, SIMX_PCPROF=str(profile), VORTEX_PROFILING="all"),
             stdout=log,
             stderr=subprocess.STDOUT,
         )
@@ -50,16 +54,9 @@ def measure(build, app, n, cc):
     ((instructions, busy),) = re.findall(
         r"^PERF: instrs=(\d+), cycles=(\d+),", output, re.MULTILINE
     )
-    (launch,) = [
-        line.split()
-        for trace in profile.glob("pcprof.*.txt")
-        for line in trace.read_text().splitlines()
-        if line.startswith("L ")
-    ]
-    if launch[1] != "0" or not 0 < int(busy) <= int(launch[2]):
-        raise ValueError(f"Invalid cycle counters for {app}")
     return {
         "model": "simx-rv32",
+        "model_sha256": hashlib.sha256((build / "sw/runtime/libsimx.so").read_bytes()).hexdigest(),
         "workload": app,
         "n": n,
         "flags": flags,
@@ -67,12 +64,17 @@ def measure(build, app, n, cc):
         "kernel_sha256": image,
         "instructions": int(instructions),
         "core_busy_cycles": int(busy),
-        "launch_cycles": int(launch[2]),
+        "counters": counters(output),
+        **profile_data(profile, work / "kernel.dump", int(instructions), int(busy)),
     }
 
 
 def main():
-    build = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build", type=Path)
+    parser.add_argument("--case", choices=CASES)
+    args = parser.parse_args()
+    build = args.build.resolve()
     stamp = (build / "sw/runtime/simx_config.stamp").read_text()
     if "-DVX_CFG_XLEN=32" not in stamp.split() or "SIMX_FUNCTIONAL" in stamp:
         raise ValueError("Expected timed RV32 SimX")
@@ -85,14 +87,18 @@ def main():
             filter(None, [str(build / "sw/runtime"), os.getenv("LD_LIBRARY_PATH")])
         ),
     )
-    prefix = os.getenv("RISCV_PREFIX", "riscv64-unknown-elf")
+    prefix = os.environ.setdefault("RISCV_PREFIX", "riscv64-unknown-elf")
     cc = Path(os.environ["RISCV_TOOLCHAIN_PATH"]).resolve() / "bin" / (prefix + "-gcc")
     subprocess.run([cc, "-dumpfullversion"], stdout=sys.stderr, check=True)
     subprocess.run(
-        [build.parent / "tools/llvm-vortex/bin/clang", "--version"], stdout=sys.stderr, check=True
+        [build.parent / "tools/llvm-vortex/bin/clang", "--version"],
+        stdout=sys.stderr,
+        check=True,
     )
     # The runtime expects the older CSR assembler flags and newlib init arrays.
     for app, n in CASES.items():
+        if args.case and app != args.case:
+            continue
         result = measure(build, app, n, f"{cc} -misa-spec=2.2 -DHAVE_INITFINI_ARRAY")
         print(json.dumps(result), flush=True)
 
