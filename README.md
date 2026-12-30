@@ -17,7 +17,7 @@ We used Linux x86-64, Bash, curl, GNU tar, Make, GCC, CMake, Python 3.10 and
 RISC-V bare-metal GCC 13.2 with newlib. The VTA run needs no RISC-V tools.
 
 Use Git 2.36 or newer for filtered submodules. We tested 2.45. The initializer
-checks out twelve upstreams without their nested dependencies. It materializes
+checks out thirteen upstreams without their nested dependencies. It materializes
 one Exo RVV tile and reads the rest from the Git tree. Avoid a recursive checkout.
 
 ## Pick a family
@@ -162,7 +162,12 @@ includes local RTL changes.
 ```sh
 vortex/build_simx.sh "$out/vortex" --sdk
 vortex/run_warp.sh "$out/vortex/build"
-python3 vortex/run_upstream.py "$out/vortex/build" > "$out/vortex.jsonl"
+vortex/run_upstream.py "$out/vortex/build" > "$out/simx.jsonl"
+
+# Add RTL timing to the same SDK build.
+vortex/build_rtlsim.sh "$out/vortex/build"
+vortex/run_rtlsim.py "$out/vortex/build" > "$out/rtlsim.jsonl"
+python3 compare.py "$out/simx.jsonl" "$out/rtlsim.jsonl"
 ```
 
 The standalone check adds four integers, tests vote masks and rejects a wrong
@@ -176,11 +181,24 @@ hot PCs, long-latency loads, divergence and scoreboard pressure. Multiple
 warps can wait concurrently, so their residence times cannot be summed
 into elapsed cycles. Compiler versions and log paths go to stderr.
 
+RTLsim runs the same RV32 images on Verilated RTL with modeled memory
+and DPI floating point. Both models report stalls, branches, bank conflicts
+and cache misses. SimX also traces hot PCs. Compare the two cycle counters
+separately. For example, one run of `sgemm2 -n16` took 29,437 core busy
+cycles on SimX and 29,593 on RTLsim. Launch lengths were 29,439 and 29,594.
+
 ## VTA
 
 ```sh
-vta/build_vta.sh "$out/vta"                # requires uv and Ninja
-vta/profile "$out/vta" > "$out/vta.jsonl" 2> "$out/vta.log"
+vta/build_vta.sh "$out/vta"              # uv, Python 3.10, Ninja
+vta/profile "$out/vta" > "$out/fsim.jsonl"
+
+# Add either or both timing models to that build. Use CMake 3.19 or newer.
+vta/build_lpn.sh "$out/vta"
+vta/run_lpn.py "$out/vta" > "$out/lpn.jsonl"
+vta/build_tsim.sh "$out/vta"             # tested with JDK 20 and Verilator 5.022
+vta/tsim "$out/vta" > "$out/tsim.jsonl"
+python3 compare.py "$out/lpn.jsonl" "$out/tsim.jsonl"
 ```
 
 The [TVM compiler](https://github.com/apache/tvm/tree/51bdaec6e35cddb8256f19a5cd2184b0bb7cb824/vta)
@@ -191,6 +209,24 @@ give bytes and micro-ops per call. The timer measures host execution.
 TVM warns about buffer alignment during lowering. FSIM differs from Xilinx
 on accumulator reset readout, and Chisel TSIM targets another implementation.
 Xilinx device cycles remain unknown.
+
+[LPN](https://github.com/dslab-epfl/lpn/tree/c55ef8de0b1dc1e86c2464f2ebc0780a51d86b88/lpn_examples/vta)
+estimates cycles from actual FSIM launches. It sees transfer sizes,
+micro-op loops and queue dependencies. Add `--trace-dir "$out/traces"` to
+either timing command to keep the projections. The hash identifies those
+fields only. Addresses, padding and data values are outside the model.
+FINISH uses the sync marker in EPFL's reference trace.
+
+The build generates the C++ network from upstream, keeps fractional store
+delays in eighths of a cycle and checks the result against the Python model.
+The runner carries outstanding dependency tokens across warmups and calls.
+An unfinished launch fails the run.
+
+TSIM uses Chisel `TestDefaultPynqConfig` and simulated DPI memory.
+The [host patch](vta/tsim-driver.patch) adapts TVM and Verilator, records
+the device cycle register and joins the worker on exit. The RTL stays
+unchanged. On blocked dense we observed 137,206 estimated cycles and
+137,773 RTL cycles. On ResNet-18 C4 the estimate was 12.24% low.
 
 ## Profile from Merlin
 
@@ -203,6 +239,11 @@ rvv/mca.sh "$out/fp32/vec-sgemm.S" --assembly > "$out/inner.s"
 merlin oot profile --target rvv --engine llvm-mca --input "$out/inner.s"
 ```
 
-The first two commands use the same runners as the standalone scripts.
-Omitting `--case` runs their full checked suites. The third profile uses
-LLVM directly. All three produce advisory results, separate from grading.
+For the same cases on RTL use `--engine rtlsim` or `--engine tsim`.
+Select `--engine lpn` for VTA estimates. Omit `--case` for all seven cases
+on each design. LLVM MCA reads assembly directly. Profiles are advisory.
+
+`compare.py` reads either standalone JSON Lines or Merlin profile reports.
+It pairs cases by name and size, checks kernel hashes or timing trace hashes
+and reports signed error as a percentage of RTL cycles. It rejects missing,
+duplicate or unchecked cases and mixed simulator builds.
