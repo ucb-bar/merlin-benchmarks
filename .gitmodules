@@ -1,0 +1,59 @@
+[submodule "npu-exploration"]
+	path = upstream/npu-exploration
+	url = https://github.com/ucb-bar/npu-exploration.git
+	branch = compiler-dev
+	shallow = true
+[submodule "libgemmini"]
+	path = upstream/libgemmini
+	url = https://github.com/ucb-bar/libgemmini.git
+	branch = master
+	shallow = true
+[submodule "gemmini-rocc-tests"]
+	path = upstream/gemmini-rocc-tests
+	url = https://github.com/ucb-bar/gemmini-rocc-tests.git
+	branch = dev
+	shallow = true
+[submodule "saturn"]
+	path = upstream/saturn
+	url = https://github.com/ucb-bar/saturn-vectors.git
+	branch = master
+	shallow = true
+[submodule "executorch"]
+	path = upstream/executorch
+	url = https://github.com/pytorch/executorch.git
+	branch = main
+	shallow = true
+[submodule "xnnpack"]
+	path = upstream/xnnpack
+	url = https://github.com/google/XNNPACK.git
+	branch = master
+	shallow = true
+[submodule "exo"]
+	path = upstream/exo
+	url = https://github.com/exo-lang/exo.git
+	branch = main
+	shallow = true
+[submodule "exoblas"]
+	path = upstream/exoblas
+	url = https://github.com/exo-lang/ExoBLAS.git
+	branch = main
+	shallow = true
+[submodule "exo-rvv"]
+	path = upstream/exo-rvv
+	url = https://github.com/adcastel/RVV_ukernels_Exo.git
+	branch = main
+	shallow = true
+[submodule "vortex"]
+	path = upstream/vortex
+	url = https://github.com/vortexgpgpu/vortex.git
+	branch = master
+	shallow = true
+[submodule "tvm-vta"]
+	path = upstream/tvm-vta
+	url = https://github.com/apache/tvm-vta.git
+	branch = main
+	shallow = true
+[submodule "tvm"]
+	path = upstream/tvm
+	url = https://github.com/apache/tvm.git
+	shallow = true
