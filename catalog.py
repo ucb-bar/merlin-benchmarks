@@ -14,7 +14,7 @@ from source import ROOT, git, resolve
 SOURCES = tuple(
     name
     for name in git(ROOT, "ls-tree", "--name-only", "HEAD:upstream").splitlines()
-    if name != "libgemmini"
+    if name not in {"libgemmini", "lpn"}
 ) + (
     "executorch-xnnpack",
     "saturn-pin",

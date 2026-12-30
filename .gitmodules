@@ -57,3 +57,8 @@
 	path = upstream/tvm
 	url = https://github.com/apache/tvm.git
 	shallow = true
+[submodule "lpn"]
+	path = upstream/lpn
+	url = https://github.com/dslab-epfl/lpn.git
+	branch = main
+	shallow = true
